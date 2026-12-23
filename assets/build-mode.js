@@ -1,8 +1,8 @@
 /*
- * Build mode — a squad of cursor "agents" assembles each block of the page as
- * it scrolls into view: selection boxes with live measurements, text typed
- * line by line, image placeholders that resolve into the real image, rules
- * pulled across the layout and section backgrounds painted in.
+ * Build mode: a squad of cursor "agents" assembles the page as it scrolls into
+ * view. In the opening they pull towers out of the ground and light the name;
+ * further down they draw boxes with live measurements, type text line by line
+ * and turn blueprints into the real captures.
  *
  * Pure enhancement. The content always lives in the HTML; while a block waits
  * to be built it is only visually clipped (clip-path), so the DOM text stays
@@ -10,8 +10,8 @@
  * <head> bootstrap only adds `.mm-build` when motion is allowed, and drops it
  * after a few seconds if this file never reports ready.
  *
- * The page also moves on its own (scroll-driven 3D in index.html), so every
- * task keeps its overlay in an "anchor" frame captured when it starts and
+ * Elements also move on their own (sticky stages, captures that swing), so
+ * every task keeps its overlay in an "anchor" frame captured when it starts and
  * maps that frame onto the element's current box on every animation frame.
  */
 (() => {
@@ -20,8 +20,8 @@
   const root = document.documentElement;
   if (!root.classList.contains('mm-build')) return;
 
-  const ACCENT = '#b8ff2c';
-  const INK = '#111416';
+  const ACCENT = '#ffc53d';
+  const CITY = window.mmCity;
   const HIDDEN_CLIP = 'inset(0 0 100% 0)';
   const SMALL = matchMedia('(max-width: 767px)').matches;
   const SPEED = SMALL ? 1.15 : 1;
@@ -30,11 +30,11 @@
   const ROSTER = [
     { name: 'Miguel', color: ACCENT, role: 'lead' },
     { name: { pt: 'Estratégia', en: 'Strategy', es: 'Estrategia' }, color: '#ff6b4a', role: 'text' },
-    { name: { pt: 'Design', en: 'Design', es: 'Diseño' }, color: '#4da3ff', role: 'shape' },
+    { name: { pt: 'Design', en: 'Design', es: 'Diseño' }, color: '#4da3ff', role: 'tower' },
     { name: 'Copy', color: '#c38bff', role: 'text' },
     { name: { pt: 'Imagem', en: 'Image', es: 'Imagen' }, color: '#2fe0c0', role: 'image' },
-    { name: 'Front-end', color: '#ffc94d', role: 'button' },
-    { name: 'QA', color: '#ff7ab6', role: 'rule' },
+    { name: 'Front-end', color: '#9be36b', role: 'button' },
+    { name: 'QA', color: '#ff7ab6', role: 'tower' },
     { name: '', color: '#4da3ff' },
     { name: '', color: '#ff6b4a' },
     { name: '', color: '#2fe0c0' },
@@ -42,31 +42,23 @@
   const AGENT_COUNT = SMALL ? 6 : ROSTER.length;
 
   const STRINGS = {
-    pt: { agents: 'agentes', layers: 'camadas', replay: 'Rever', skip: 'Pular', you: 'Você', ready: 'Página pronta', group: 'Animação de construção da página', replayLabel: 'Rever a construção desta parte da página', skipLabel: 'Pular a animação de construção' },
-    en: { agents: 'agents', layers: 'layers', replay: 'Replay', skip: 'Skip', you: 'You', ready: 'Page ready', group: 'Page build animation', replayLabel: 'Replay the build of this part of the page', skipLabel: 'Skip the build animation' },
-    es: { agents: 'agentes', layers: 'capas', replay: 'Repetir', skip: 'Saltar', you: 'Tú', ready: 'Página lista', group: 'Animación de construcción de la página', replayLabel: 'Repetir la construcción de esta parte de la página', skipLabel: 'Saltar la animación de construcción' },
+    pt: { agents: 'agentes', layers: 'camadas', replay: 'Rever', skip: 'Pular', you: 'Você', ready: 'Página pronta', floors: 'andares', group: 'Animação de construção da página', replayLabel: 'Rever a construção desta parte da página', skipLabel: 'Pular a animação de construção' },
+    en: { agents: 'agents', layers: 'layers', replay: 'Replay', skip: 'Skip', you: 'You', ready: 'Page ready', floors: 'floors', group: 'Page build animation', replayLabel: 'Replay the build of this part of the page', skipLabel: 'Skip the build animation' },
+    es: { agents: 'agentes', layers: 'capas', replay: 'Repetir', skip: 'Saltar', you: 'Tú', ready: 'Página lista', floors: 'pisos', group: 'Animación de construcción de la página', replayLabel: 'Repetir la construcción de esta parte de la página', skipLabel: 'Saltar la animación de construcción' },
   };
 
   // Blocks are observed units; layers are what the agents build inside them.
   // [block selector, [[layer selector | ':scope', kind, options]]]
   const SPEC = [
-    ['.hero__copy', [['.hero__intro', 'text'], ['h1 > span', 'text', { lead: true, cps: 30 }], ['.hero__description', 'text'], ['.actions .button', 'button']]],
-    ['.hero__visual', [['.hero__shape', 'shape'], ['.id-dial', 'shape'], ['.hero__word:not(.hero__word--front)', 'text', { cps: 13, twin: '.hero__word--front' }], ['.hero__photo', 'image', { dir: 'up' }], ['.hero__caption', 'text']]],
-    ['.hero__foot', [[':scope', 'rule', { edge: 'top' }], ['p', 'text'], ['a', 'text']]],
-    ['.work', [[':scope', 'fill']]],
-    ['.work .section__head', [['h2', 'text', { lead: true, cps: 34 }], ['p', 'text']]],
-    ['.work .project', [['.project__preview', 'image'], ['.project__type', 'text'], ['h3', 'text', { lead: true, cps: 30 }], ['.project__copy p', 'text'], ['.text-link', 'text'], [':scope', 'rule', { edge: 'bottom', when: '.project--featured' }]]],
-    ['.offer__heading', [['h2', 'text', { lead: true, cps: 34 }], ['p', 'text']]],
-    ['.offer-row', [[':scope', 'rule', { edge: 'top' }], [':scope', 'rule', { edge: 'bottom', when: ':last-child' }], ['h3', 'text', { cps: 40 }], ['p', 'text'], ['small', 'text'], ['.text-link', 'text']]],
-    ['.about', [[':scope', 'rule', { edge: 'top' }]]],
-    ['.about__photo', [[':scope', 'image']]],
-    ['.about__copy', [['h2', 'text', { lead: true, cps: 30 }], ['p', 'text'], ['.text-link', 'text']]],
-    ['.process__intro', [['h2', 'text', { lead: true, cps: 34 }], ['p', 'text'], ['.text-link', 'text']]],
-    ['.steps li', [[':scope', 'rule', { edge: 'top', marker: true }], ['h3', 'text', { cps: 36 }], ['p', 'text']]],
-    ['.contact', [[':scope', 'fill'], ['.id-signal', 'image']]],
-    ['.contact__grid', [['h2', 'text', { lead: true, cps: 38 }], ['p', 'text'], ['.button', 'button']]],
-    ['.footer__grid', [['.brand', 'text'], ['.footer__links a', 'text']]],
-    ['.footer__note', [[':scope', 'text']]],
+    ['.hero__stage', [
+      ...(CITY ? [['.crew', 'tower'], ['h1', 'name', { lead: true }]] : [['h1 [data-line]', 'text', { lead: true, cps: 14 }]]),
+      ['.hero__role', 'text', { cps: 40 }], ['.hero__intro', 'text']]],
+    ['.mojena__copy', [['h2', 'text', { lead: true, cps: 14 }], ['p', 'text'], ['.button', 'button']]],
+    ['.work__head', [['h2', 'text', { lead: true, cps: 26 }]]],
+    ['.project', [['.project__preview', 'image'], ['.project__type', 'text'], ['h3', 'text', { lead: true, cps: 22 }], ['.project__copy > p:not(.project__type)', 'text'], ['.link', 'text']]],
+    ['.about__copy', [['h2', 'text', { lead: true, cps: 26 }], ['p', 'text']]],
+    ['.contact__copy', [['h2', 'text', { lead: true, cps: 34 }], ['.button', 'button']]],
+    ['.contact__links', [['a', 'text', { cps: 24 }]]],
   ];
 
   // ---------------------------------------------------------------- helpers
@@ -88,16 +80,6 @@
     const r = el.getBoundingClientRect();
     return r.top < innerHeight && r.bottom > 0;
   };
-  // Box without the inline transform used to hide it (read and restored in
-  // the same task, so it never paints).
-  const naturalBox = el => {
-    const t = el.style.transform;
-    el.style.transform = 'none';
-    const b = pageBox(el);
-    el.style.transform = t;
-    return b;
-  };
-
   const layer = document.createElement('div');
   layer.className = 'mmb-layer';
   layer.setAttribute('aria-hidden', 'true');
@@ -209,8 +191,8 @@
       this.index = index;
       this.el = node('mmb-agent', def.color);
       this.el.innerHTML =
-        '<svg class="mmb-arrow" width="18" height="22" viewBox="0 0 18 22"><path d="M1.5 1.5v16.2l4.4-4.1 3 6.8 2.9-1.3-3-6.7h6.1z" fill="currentColor" stroke="#111416" stroke-width="1.4" stroke-linejoin="round"/></svg>' +
-        '<svg class="mmb-ibeam" width="12" height="22" viewBox="0 0 12 22"><path d="M2.5 2h7M2.5 20h7M6 2v18" fill="none" stroke="#111416" stroke-width="3.4" stroke-linecap="round"/><path d="M2.5 2h7M2.5 20h7M6 2v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
+        '<svg class="mmb-arrow" width="18" height="22" viewBox="0 0 18 22"><path d="M1.5 1.5v16.2l4.4-4.1 3 6.8 2.9-1.3-3-6.7h6.1z" fill="currentColor" stroke="#0a0610" stroke-width="1.4" stroke-linejoin="round"/></svg>' +
+        '<svg class="mmb-ibeam" width="12" height="22" viewBox="0 0 12 22"><path d="M2.5 2h7M2.5 20h7M6 2v18" fill="none" stroke="#0a0610" stroke-width="3.4" stroke-linecap="round"/><path d="M2.5 2h7M2.5 20h7M6 2v18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>' +
         (def.name ? '<span class="mmb-tag"></span>' : '');
       this.tag = this.el.querySelector('.mmb-tag');
       this.relabel();
@@ -231,7 +213,6 @@
       const role = this.def.role;
       if (!role) return false;
       if (role === 'lead') return !!l.opts.lead;
-      if (role === 'shape') return l.kind === 'shape' || l.kind === 'fill';
       return l.kind === role;
     }
     // Agents that faded out or drifted away re-enter from the viewport edge
@@ -343,7 +324,6 @@
           update(p) {
             const s = typingState(m, p);
             el.style.clipPath = typingClip(m, s);
-            if (l.twin) l.twin.style.clipPath = el.style.clipPath;
             const k = task.k;
             const top = b.y + s.line.y0 * k;
             const h = (s.line.y1 - s.line.y0) * k;
@@ -357,7 +337,6 @@
         settle(task, {
           begin() {
             el.style.removeProperty('clip-path');
-            l.twin?.style.removeProperty('clip-path');
           },
           update(p) { caret.style.opacity = 1 - p; },
         }),
@@ -505,145 +484,97 @@
       ];
     },
 
-    shape(task) {
-      const { agent, layer: l } = task;
-      const el = l.el;
-      let b;
-      return [
-        travel(agent, () => { b = task.anchor; return [b.x, b.y]; }),
-        draw(task, () => b, 380, e => {
-          el.style.transform = `scale(${Math.max(.001, e)})`;
-          l.progress = e;
-        }),
-        settle(task, { begin() { el.style.transform = 'none'; } }),
-      ];
-    },
-
-    rule(task) {
+    // A tower pulled out of the ground by hand, floor after floor.
+    tower(task) {
       const { agent, layer: l, color } = task;
-      const el = l.el;
-      const edge = l.opts.edge;
-      let b, y, line, badge;
+      const i = +l.el.dataset.crew;
+      const spot = () => { const t = CITY.tower(i); return { floors: t.floors, foot: [t.foot[0] + scrollX, t.foot[1] + scrollY], roof: [t.roof[0] + scrollX, t.roof[1] + scrollY] }; };
+      let line, badge;
       return [
-        travel(agent, () => {
-          b = task.anchor;
-          y = edge === 'top' ? b.y : b.y + b.h - 1;
-          return [b.x, y];
-        }),
+        travel(agent, () => spot().foot),
         {
-          dur: 440 / SPEED,
+          dur: 950 / SPEED,
           begin() {
-            line = tnode(task, 'mmb-rule', color);
+            agent.press();
+            line = tnode(task, 'mmb-hoist', color);
             badge = tnode(task, 'mmb-badge', color);
             task.nodes.push(line, badge);
           },
           update(p) {
-            const w = b.w * easeInOut(p);
-            line.style.transform = `translate(${b.x}px, ${y}px)`;
-            line.style.width = `${Math.max(1, w)}px`;
-            badge.textContent = `${Math.round(w)}`;
-            badge.style.transform = `translate(${b.x + w + 10}px, ${y - 8}px)`;
-            agent.x = b.x + w;
-            agent.y = y;
+            const e = easeOut(p);
+            CITY.pull(i, e);
+            const { foot, roof, floors } = spot();
+            line.style.transform = `translate(${roof[0]}px, ${roof[1]}px)`;
+            line.style.height = `${Math.max(1, foot[1] - roof[1])}px`;
+            badge.textContent = `${Math.round(floors * e)} ${str('floors')}`;
+            badge.style.transform = `translate(${roof[0] + 16}px, ${roof[1] - 24}px)`;
+            [agent.x, agent.y] = roof;
             l.progress = p;
           },
         },
-        settle(task, {
-          begin() {
-            el.style.removeProperty(`border-${edge}-color`);
-            el.classList.remove('mmb-nomark');
-          },
-          update(p) { line.style.opacity = 1 - p; badge.style.opacity = 1 - p; },
-        }),
+        {
+          dur: 420 / SPEED,
+          begin() { ripple(task, agent.x, agent.y, color); },
+          update(p) { line.style.opacity = badge.style.opacity = 1 - p; },
+        },
       ];
     },
 
-    // "Paint bucket": the section background floods out from a click.
-    fill(task) {
-      const { agent, layer: l } = task;
-      const color = agent.def.color;
-      const el = l.el;
-      let b, cx, cy, maxR;
+    // The name: a frame around it, then the light swept across the buildings.
+    name(task) {
+      const { agent, layer: l, color } = task;
+      let b, caret;
       return [
-        travel(agent, () => {
-          b = task.anchor;
-          const v = view();
-          cx = b.x + b.w * (SMALL ? .5 : .14);
-          cy = clamp(v.y + v.h * .38, b.y + 48, b.y + b.h - 48);
-          return [cx, cy];
-        }),
+        travel(agent, () => { b = task.anchor; return [b.x, b.y]; }),
+        draw(task, () => b, 420),
         {
-          dur: 160,
-          begin() { agent.press(); ripple(task, cx, cy, color); },
-        },
-        {
-          dur: 900 / SPEED,
+          dur: 1100 / SPEED,
           begin() {
-            // ::before lives in CSS pixels; the anchor box may be scaled.
-            const k = task.k;
-            const lx = (cx - b.x) / k;
-            const ly = (cy - b.y) / k;
-            const w = b.w / k;
-            const h = b.h / k;
-            maxR = Math.max(Math.hypot(lx, ly), Math.hypot(w - lx, ly), Math.hypot(lx, h - ly), Math.hypot(w - lx, h - ly));
-            el.style.setProperty('--mmb-x', `${lx}px`);
-            el.style.setProperty('--mmb-y', `${ly}px`);
+            caret = tnode(task, 'mmb-caret', color);
+            caret.style.height = `${b.h}px`;
+            task.nodes.push(caret);
+            task.guides.fade(0);
           },
           update(p) {
-            // Accelerating radius: the visible part fills fast, the rest of a
-            // tall section catches up off screen.
-            el.style.setProperty('--mmb-r', `${maxR * (p * p * .65 + p * .35)}px`);
+            const x = b.w * easeInOut(p);
+            CITY.set('reveal', (b.x + x) / innerWidth);
+            caret.style.transform = `translate(${b.x + x}px, ${b.y}px)`;
+            agent.x = b.x + x;
+            agent.y = b.y + b.h * .62;
             l.progress = p;
           },
         },
+        settle(task, { update(p) { caret.style.opacity = 1 - p; } }),
       ];
     },
   };
 
   // ---------------------------------------------------------------- layers & blocks
   const blocks = [];
+  const blockByEl = new Map();
   const layers = [];
   const queue = [];
   const tasks = new Set();
 
   function makeLayer(el, kind, opts, block) {
     const l = { el, kind, opts, block, state: 'hidden', progress: 0, task: null };
-    // A decorative copy that must show exactly what the layer shows.
-    l.twin = opts.twin ? block.el.querySelector(opts.twin) : null;
-    if (kind === 'fill') l.fillColor = getComputedStyle(el).backgroundColor;
-    // Dark ink cursor only where the section really is painted in the accent.
-    const accentHost = el.closest('.contact');
-    l.onAccent = !!accentHost && getComputedStyle(accentHost).backgroundColor.replace(/\s/g, '') === 'rgb(184,255,44)';
     layers.push(l);
     return l;
   }
   function hide(l) {
     const s = l.el.style;
-    if (l.kind === 'shape') { s.transformOrigin = '0 0'; s.transform = 'scale(0.001)'; }
-    else if (l.kind === 'rule') {
-      s.setProperty(`border-${l.opts.edge}-color`, 'transparent');
-      if (l.opts.marker) l.el.classList.add('mmb-nomark');
-    } else if (l.kind === 'fill') {
-      s.setProperty('--mmb-fill', l.fillColor);
-      s.setProperty('--mmb-r', '0px');
-      l.el.classList.add('mmb-fill');
-    } else {
-      s.clipPath = HIDDEN_CLIP;
-      if (l.twin) l.twin.style.clipPath = HIDDEN_CLIP;
-    }
+    if (l.kind === 'tower') CITY.pull(+l.el.dataset.crew, 0);
+    else if (l.kind === 'name') CITY.set('reveal', 0);
+    else s.clipPath = HIDDEN_CLIP;
     l.state = 'hidden';
     l.progress = 0;
   }
   function restore(l) {
     const s = l.el.style;
-    if (l.kind === 'shape') { s.removeProperty('transform'); s.removeProperty('transform-origin'); }
-    else if (l.kind === 'rule') { s.removeProperty(`border-${l.opts.edge}-color`); l.el.classList.remove('mmb-nomark'); }
-    else if (l.kind === 'fill') {
-      l.el.classList.remove('mmb-fill');
-      for (const p of ['--mmb-fill', '--mmb-r', '--mmb-x', '--mmb-y']) s.removeProperty(p);
-    } else {
+    if (l.kind === 'tower') CITY.pull(+l.el.dataset.crew, 1);
+    else if (l.kind === 'name') CITY.set('reveal', 1);
+    else {
       s.removeProperty('clip-path');
-      l.twin?.style.removeProperty('clip-path');
       // An interrupted blueprint stage must not leave the drawing on top.
       if (l.kind === 'image') {
         l.el.querySelector('.project__bp')?.style.removeProperty('clip-path');
@@ -652,28 +583,39 @@
     }
   }
 
-  for (const [selector, specs] of SPEC) {
-    for (const el of document.querySelectorAll(selector)) {
-      const block = { el, layers: [], state: 'idle', visible: false, gate: null, enqueuedAt: 0 };
-      for (const [layerSelector, kind, opts = {}] of specs) {
-        if (opts.when && !el.matches(opts.when)) continue;
-        const targets = layerSelector === ':scope' ? [el] : el.querySelectorAll(layerSelector);
-        for (const target of targets) block.layers.push(makeLayer(target, kind, opts, block));
+  // Handles for the towers the squad pulls up: only the ones in frame. The
+  // city raises the others by itself.
+  function hireCrew() {
+    if (!CITY) return;
+    const stage = document.querySelector('.hero__stage');
+    const manned = [];
+    for (let i = 0; i < CITY.crew; i++) {
+      const { foot, roof } = CITY.tower(i, 1);
+      if (roof[0] < 24 || roof[0] > innerWidth - 90 || roof[1] < 40 || roof[1] > innerHeight * .8) continue;
+      const el = document.createElement('i');
+      el.className = 'crew';
+      el.dataset.crew = i;
+      el.style.cssText = `left: ${foot[0]}px; top: ${roof[1]}px; height: ${Math.max(1, foot[1] - roof[1])}px;`;
+      stage.appendChild(el);
+      manned.push(i);
+    }
+    CITY.takeOver(manned);
+  }
+
+  function collect() {
+    for (const [selector, specs] of SPEC) {
+      for (const el of document.querySelectorAll(selector)) {
+        const block = { el, layers: [], state: 'idle', visible: false, enqueuedAt: 0 };
+        for (const [layerSelector, kind, opts = {}] of specs) {
+          for (const target of el.querySelectorAll(layerSelector)) block.layers.push(makeLayer(target, kind, opts, block));
+        }
+        blocks.push(block);
+        blockByEl.set(el, block);
       }
-      if (block.layers.length) blocks.push(block);
     }
   }
-  blocks.sort((a, b) => (a.el.compareDocumentPosition(b.el) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
-  const fillBlocks = blocks.filter(b => b.layers[0].kind === 'fill');
-  for (const block of blocks) {
-    const owner = fillBlocks.find(f => f !== block && f.el.contains(block.el));
-    if (owner) block.gate = owner.layers[0];
-  }
-  const blockByEl = new Map(blocks.map(b => [b.el, b]));
-
   function enqueue(block) {
     if (block.state !== 'idle') return;
-    if (block.gate && block.gate.state === 'hidden') enqueue(block.gate.block);
     block.state = 'queued';
     block.enqueuedAt = clock;
     for (const l of block.layers) {
@@ -687,18 +629,11 @@
   function checkBlock(block) {
     if (block.layers.every(l => l.state === 'done')) block.state = 'done';
   }
-  function startable(l) {
-    const g = l.block.gate;
-    if (!g || g.state === 'done') return true;
-    if (g.state === 'hidden') { enqueue(g.block); return false; }
-    return g.state === 'active' && g.progress >= .3;
-  }
   function pick(agent) {
     let best = null;
     let bestScore = -Infinity;
     let seen = 0;
     for (const l of [...queue]) {
-      if (!startable(l)) continue;
       const b = l.el.getBoundingClientRect();
       if (!b.width && !b.height) { complete(l); continue; }
       const d = Math.hypot(b.left + scrollX - agent.x, b.top + scrollY - agent.y);
@@ -710,9 +645,6 @@
   }
 
   // ---------------------------------------------------------------- tasks
-  // The box a task follows. A shape is hidden by its own inline transform,
-  // which must not count as movement.
-  const trackBox = l => (l.kind === 'shape' ? naturalBox(l.el) : pageBox(l.el));
   // Map a point from the task's anchor frame to the page.
   function toPage(task, x, y) {
     const m = task.map;
@@ -732,8 +664,8 @@
   function start(agent, l) {
     queue.splice(queue.indexOf(l), 1);
     l.state = 'active';
-    const color = l.onAccent && agent.def.color === ACCENT ? INK : agent.def.color;
-    const anchor = trackBox(l);
+    const color = agent.def.color;
+    const anchor = pageBox(l.el);
     const task = {
       agent, layer: l, color, nodes: [], i: 0, tNext: clock,
       anchor, map: null, wrap: node('mmb-task'),
@@ -804,7 +736,6 @@
   function fastForward() {
     for (const block of blocks) {
       if (block.state !== 'queued' || block.visible || clock - block.enqueuedAt < OFFSCREEN_GRACE) continue;
-      if (block.gate && block.gate.state !== 'done') complete(block.gate);
       for (const l of block.layers) if (l.state !== 'done') complete(l);
     }
   }
@@ -816,7 +747,7 @@
   me.className = 'mmb-me';
   me.setAttribute('aria-hidden', 'true');
   me.innerHTML = '<span class="mmb-tag"></span>';
-  me.style.setProperty('--c', getComputedStyle(root).getPropertyValue('--paper').trim() || '#f2f4ef');
+  me.style.setProperty('--c', getComputedStyle(root).getPropertyValue('--bone').trim() || '#f6ead2');
   const meTag = me.firstChild;
   document.body.appendChild(me);
   const finePointer = matchMedia('(hover: hover) and (pointer: fine)');
@@ -890,7 +821,8 @@
     if (busy) idleSince = 0; else if (!idleSince) idleSince = clock;
     const ready = clock < readyUntil;
     if (ready && document.activeElement === hudParts.skip) hudParts.replay.focus();
-    const keep = hud.matches(':hover') || hud.contains(document.activeElement);
+    // Taps leave :hover and focus behind; only a real pointer or the keyboard counts.
+    const keep = (finePointer.matches && hud.matches(':hover')) || !!hud.querySelector(':focus-visible');
     hud.classList.toggle('is-ready', ready);
     hud.classList.toggle('is-idle', !busy && !ready && !keep && clock - idleSince > 1800);
     me.classList.toggle('is-on', meInside && (busy || clock - idleSince < 1500));
@@ -944,7 +876,7 @@
       if (l) start(a, l);
     }
     const live = [...tasks];
-    const boxes = live.map(task => trackBox(task.layer));
+    const boxes = live.map(task => pageBox(task.layer.el));
     live.forEach((task, i) => track(task, boxes[i]));
     for (const task of live) step(task);
     for (const a of agents) a.render(dt);
@@ -973,6 +905,8 @@
   function boot() {
     // The <head> fail-safe already gave up on build mode: leave the page alone.
     if (!root.classList.contains('mm-build')) { teardown(); return; }
+    hireCrew();
+    collect();
     for (const l of layers) hide(l);
     sizeLayer();
     relabelHud();
@@ -1029,7 +963,6 @@
     document.addEventListener('focusin', event => {
       for (const b of blocks) {
         if (b.state === 'done' || !b.el.contains(event.target)) continue;
-        if (b.gate) complete(b.gate);
         for (const l of b.layers) complete(l);
         b.state = 'done';
       }
@@ -1043,5 +976,5 @@
   }
   // Line geometry depends on the web fonts: wait for them, but never long.
   const fontsReady = document.fonts ? Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 1200))]) : Promise.resolve();
-  fontsReady.then(safeBoot);
+  Promise.all([fontsReady, CITY?.ready]).then(safeBoot);
 })();

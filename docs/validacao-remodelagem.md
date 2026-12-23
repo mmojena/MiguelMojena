@@ -1,5 +1,7 @@
 # Validação da remodelagem — Miguel Mojena
 
+> Histórico. A página atual está em [cidade.md](cidade.md).
+
 13 de outubro de 2026. Resultado local no worktree `/Users/mac/.codex/worktrees/5787/MiguelMojena LP`. O checkout iniciou limpo em `a5f8360`; não foram encontrados arquivos de instrução adicionais no projeto. Nenhum push, commit, deploy, contato externo ou geração paga foi realizado.
 
 ## Entrega

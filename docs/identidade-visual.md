@@ -1,5 +1,7 @@
 # Identidade "Pedra-chave" no portfólio
 
+> Histórico. A página atual está em [cidade.md](cidade.md).
+
 5 de novembro de 2026. Branch `feat/identidade-pedra-chave`, criada a partir de `origin/main` (`4d872d0`). Worktree: `~/worktrees/miguelmojena-lp-identidade`. Ainda não publicada.
 
 ## Pedido

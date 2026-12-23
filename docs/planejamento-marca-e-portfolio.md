@@ -1,5 +1,7 @@
 # Miguel Mojena — marca pessoal e remodelagem do portfólio
 
+> Histórico. A página atual está em [cidade.md](cidade.md).
+
 13 de outubro de 2026. Direção fornecida e aprovada por Miguel na conversa de voz; documento preparado antes da remodelagem. A autorização inicial era para planejar e incluir Ana Stradiotto. A autorização posterior ampliou a implementação para a página inteira no worktree, sem push, deploy ou publicação.
 
 ## 1. Ponto de partida e objetivo
