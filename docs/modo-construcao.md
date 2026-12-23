@@ -1,5 +1,7 @@
 # Modo construção — agentes montando a página
 
+> O motor continua o mesmo. As camadas, as cores e a abertura mudaram: ver [cidade.md](cidade.md).
+
 5 de novembro de 2026. Branch `feat/modo-construcao-agentes` (worktree `~/worktrees/miguelmojena-agentes`), sobre `origin/main` em `ec433a8`. Publicação em produção autorizada por Miguel em 05/11/2026: merge na `main` por PR e deploy pelo workflow do GitHub Pages (https://mmojena.github.io/MiguelMojena/).
 
 Revisão independente (subagente sem contexto) aprovada sem achados de segurança nem de lógica. Sugestões corrigidas antes do merge:
